@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>String Match Lab · Naive vs KMP vs Rabin-Karp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a0e16;
+    --panel: #10151f;
+    --panel-2: #0d121b;
+    --grid: rgba(255,255,255,0.045);
+    --border: rgba(255,255,255,0.09);
+    --text: #e8edf5;
+    --text-dim: #7c8aa0;
+    --text-faint: #4d5A70;
+    --accent-naive: #fb7185;
+    --accent-naive-dim: rgba(251,113,133,0.14);
+    --accent-kmp: #5eead4;
+    --accent-kmp-dim: rgba(94,234,212,0.14);
+    --accent-rk: #fbbf24;
+    --accent-rk-dim: rgba(251,191,36,0.14);
+    --ok: #86efac;
+    --ok-dim: rgba(134,239,172,0.16);
+    --danger: #fb7185;
+    --danger-dim: rgba(251,113,133,0.14);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding: 48px 24px 80px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px; letter-spacing:0.14em; color:var(--accent-kmp);
+    display:flex; align-items:center; gap:10px; margin-bottom:18px;
+  }
+  .eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent-kmp);box-shadow:0 0 8px var(--accent-kmp);}
+  h1{font-family:'Space Grotesk', sans-serif;font-size:clamp(28px,5vw,46px);line-height:1.08;margin:0 0 16px;letter-spacing:-0.01em;}
+  h1 span{color:var(--text-dim); font-weight:500;}
+  .sub{color:var(--text-dim);font-size:15.5px;max-width:660px;line-height:1.6;}
+  .complexity-row{display:flex; gap:14px; margin-top:22px; flex-wrap:wrap;}
+  .complexity-chip{font-family:'JetBrains Mono', monospace;font-size:12px;padding:7px 12px;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);background:var(--panel);}
+  .complexity-chip b{color:var(--text); font-weight:600;}
+  .complexity-chip.naive-c{border-color:rgba(251,113,133,0.35);}
+  .complexity-chip.kmp-c{border-color:rgba(94,234,212,0.35);}
+  .complexity-chip.rk-c{border-color:rgba(251,191,36,0.35);}
+
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-top:36px;overflow:hidden;}
+  .panel-head{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .panel-head h2{font-family:'Space Grotesk', sans-serif;font-size:19px;margin:0;font-weight:600;}
+  .panel-head .tag{font-family:'JetBrains Mono', monospace;font-size:11px;color:var(--text-faint);letter-spacing:0.04em;}
+  .panel-body{padding:24px;}
+
+  .controls{display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-bottom:20px;}
+  .field{display:flex; flex-direction:column; gap:6px;}
+  .field label{font-family:'JetBrains Mono', monospace;font-size:11px;color:var(--text-faint);letter-spacing:0.05em;}
+  .field input{background:var(--panel-2);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono', monospace;font-size:13px;padding:9px 10px;border-radius:7px;min-width:120px;outline:none;transition:border-color .15s;}
+  .field input:focus{border-color:var(--accent-kmp);}
+  .field.grow{flex:1; min-width:240px;}
+  .field.grow input{width:100%;}
+
+  button{font-family:'Space Grotesk', sans-serif;font-weight:600;font-size:13.5px;padding:10px 18px;border-radius:7px;border:1px solid transparent;cursor:pointer;transition:transform .12s, opacity .12s, border-color .12s;}
+  button:active{transform:scale(0.97);}
+  .btn-primary{background:var(--accent-kmp);color:#04211c;}
+  .btn-primary:hover{opacity:0.9;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text-dim);}
+  .btn-ghost:hover{border-color:var(--text-dim); color:var(--text);}
+  .btn-ghost.small{padding:7px 12px; font-size:12.5px;}
+  button:disabled{opacity:0.35; cursor:not-allowed;}
+
+  .error{font-family:'JetBrains Mono', monospace;font-size:12.5px;color:var(--danger);margin:-6px 0 16px;min-height:1px;}
+  .hint{font-size:12.5px;color:var(--text-faint);margin:-8px 0 20px;}
+
+  /* summary chips after run */
+  .summary-row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px;}
+  .sum-chip{font-family:'JetBrains Mono', monospace; font-size:12px; padding:8px 12px; border-radius:7px; border:1px solid var(--border); background:var(--panel-2); color:var(--text-dim);}
+  .sum-chip b{color:var(--text);}
+  .sum-chip.fastest{border-color:var(--ok); color:var(--ok);}
+
+  /* tabs */
+  .tabs{display:flex; gap:6px; margin-bottom:20px; border-bottom:1px solid var(--border);}
+  .tab{font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:13.5px; padding:10px 16px; cursor:pointer; color:var(--text-faint); border-bottom:2px solid transparent; transition:color .15s, border-color .15s; user-select:none;}
+  .tab.active[data-algo="naive"]{color:var(--accent-naive); border-color:var(--accent-naive);}
+  .tab.active[data-algo="kmp"]{color:var(--accent-kmp); border-color:var(--accent-kmp);}
+  .tab.active[data-algo="rk"]{color:var(--accent-rk); border-color:var(--accent-rk);}
+
+  /* tape */
+  .tape-scroll{overflow-x:auto; padding-bottom:8px;}
+  .tape-row{display:inline-flex; gap:4px;}
+  .cell{
+    min-width:32px; height:32px; display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono', monospace; font-size:13px; font-weight:600;
+    background:var(--panel-2); border:1px solid var(--border); border-radius:6px;
+    color:var(--text-dim); position:relative; flex-shrink:0;
+  }
+  .cell .idx{position:absolute; bottom:-17px; font-size:9px; color:var(--text-faint); font-weight:400;}
+  .text-row{margin-bottom:32px;}
+  .pattern-row-wrap{margin-bottom:6px; transition:padding-left .3s ease;}
+  .cell.match{background:var(--ok-dim); border-color:var(--ok); color:var(--ok);}
+  .cell.mismatch{background:var(--danger-dim); border-color:var(--danger); color:var(--danger);}
+  .cell.pending{opacity:0.45;}
+  .cell.text-highlight{border-color:var(--text-dim);}
+
+  .algo-label{font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:13.5px; margin-bottom:8px; display:flex; align-items:center; gap:10px;}
+  .algo-label .dot{width:8px;height:8px;border-radius:50%;}
+  .naive-dot{background:var(--accent-naive);}
+  .kmp-dot{background:var(--accent-kmp);}
+  .rk-dot{background:var(--accent-rk);}
+
+  .step-controls{display:flex; align-items:center; gap:10px; margin:18px 0;}
+  .step-counter{font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--text-dim); margin-left:4px;}
+  .step-counter b{color:var(--text);}
+
+  .log-box{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:12px 14px; font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--text-dim);
+    max-height:150px; overflow-y:auto; line-height:1.7;
+  }
+  .log-box .cur{color:var(--text); font-weight:600;}
+
+  .side-panel{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:18px;}
+  .info-box{background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:14px;}
+  .info-box .info-title{font-family:'JetBrains Mono', monospace; font-size:10.5px; color:var(--text-faint); letter-spacing:0.05em; text-transform:uppercase; margin-bottom:10px;}
+  .lps-table{display:flex; gap:4px; flex-wrap:wrap;}
+  .lps-cell{width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono', monospace; font-size:11.5px; background:var(--panel); border:1px solid var(--border); border-radius:5px; color:var(--text-dim);}
+  .hash-line{font-family:'JetBrains Mono', monospace; font-size:13px; color:var(--text-dim); margin-bottom:6px;}
+  .hash-line b{color:var(--text);}
+  .hash-line.match-hash b{color:var(--ok);}
+
+  .matches-line{font-family:'JetBrains Mono', monospace; font-size:13px; color:var(--text-dim); margin-top:16px; padding-top:16px; border-top:1px solid var(--border);}
+  .matches-line b{color:var(--ok);}
+
+  /* benchmark table */
+  table{width:100%; border-collapse:collapse; font-family:'JetBrains Mono', monospace; font-size:12.5px;}
+  th, td{text-align:right; padding:10px 12px; border-bottom:1px solid var(--border);}
+  th:first-child, td:first-child{text-align:left; color:var(--text-dim);}
+  th{color:var(--text-faint); font-weight:500; letter-spacing:0.03em; font-size:11px; text-transform:uppercase;}
+  td{color:var(--text);}
+  td.naive-col{color:var(--accent-naive);}
+  td.kmp-col{color:var(--accent-kmp);}
+  td.rk-col{color:var(--accent-rk);}
+  tr:last-child td{border-bottom:none;}
+
+  .chart{margin-top:28px;}
+  .chart-title{font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--text-faint); letter-spacing:0.05em; margin-bottom:14px; text-transform:uppercase;}
+  .bar-row{display:flex; align-items:center; gap:12px; margin-bottom:14px;}
+  .bar-pattern{width:110px; flex-shrink:0; font-family:'JetBrains Mono', monospace; font-size:11.5px; color:var(--text-dim); text-align:right;}
+  .bar-track{flex:1; display:flex; flex-direction:column; gap:3px;}
+  .bar{height:9px; border-radius:3px; transition:width .5s ease;}
+  .bar.naive-bar{background:var(--accent-naive);}
+  .bar.kmp-bar{background:var(--accent-kmp);}
+  .bar.rk-bar{background:var(--accent-rk);}
+  .legend{display:flex; gap:20px; margin-bottom:16px; font-family:'JetBrains Mono', monospace; font-size:11.5px; color:var(--text-dim);}
+  .legend span{display:flex; align-items:center; gap:6px;}
+  .legend .sw{width:10px;height:10px;border-radius:2px;}
+
+  .footnote{margin-top:14px; font-size:12px; color:var(--text-faint); line-height:1.6;}
+
+  @media (max-width:640px){
+    body{padding:32px 14px 60px;}
+    .panel-body{padding:18px;}
+    .side-panel{grid-template-columns:1fr;}
+    .bar-pattern{width:80px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">STRING LAB — PATTERN MATCHING</div>
+  <h1>Naive <span>vs</span> KMP <span>vs</span> Rabin-Karp</h1>
+  <p class="sub">Run all three substring-search algorithms on the same text and pattern, then step through how each one decides where to look next.</p>
+  <div class="complexity-row">
+    <div class="complexity-chip naive-c">Naive — <b>O(n·m)</b> worst case</div>
+    <div class="complexity-chip kmp-c">KMP — <b>O(n + m)</b>, always</div>
+    <div class="complexity-chip rk-c">Rabin-Karp — avg <b>O(n + m)</b>, worst <b>O(n·m)</b></div>
+  </div>
+
+  <!-- ================= PANEL 1: VISUALIZER ================= -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Single match — step by step</h2>
+      <div class="tag">TEXT & PATTERN</div>
+    </div>
+    <div class="panel-body">
+
+      <div class="controls">
+        <div class="field grow">
+          <label for="textInput">Text</label>
+          <input id="textInput" type="text" value="AABAACAADAABAABA">
+        </div>
+        <div class="field">
+          <label for="patternInput">Pattern</label>
+          <input id="patternInput" type="text" value="AABA" style="min-width:120px;">
+        </div>
+        <button class="btn-primary" id="runBtn">Run match</button>
+      </div>
+      <div class="error" id="errorMsg"></div>
+
+      <div class="summary-row" id="summaryRow"></div>
+
+      <div class="tabs">
+        <div class="tab active" data-algo="naive">Naive</div>
+        <div class="tab" data-algo="kmp">KMP</div>
+        <div class="tab" data-algo="rk">Rabin-Karp</div>
+      </div>
+
+      <div class="algo-label" id="algoLabel"><div class="dot naive-dot"></div>Naive search</div>
+
+      <div class="text-row">
+        <div class="tape-scroll"><div class="tape-row" id="textTape"></div></div>
+      </div>
+      <div class="pattern-row-wrap">
+        <div class="tape-scroll"><div class="tape-row" id="patternTape" style="margin-left:0px;"></div></div>
+      </div>
+
+      <div class="step-controls">
+        <button class="btn-ghost small" id="prevBtn">◀ Prev</button>
+        <button class="btn-ghost small" id="nextBtn">Next ▶</button>
+        <button class="btn-ghost small" id="playBtn">▶ Play</button>
+        <button class="btn-ghost small" id="resetBtn">Reset</button>
+        <div class="step-counter">step <b id="stepNum">0</b> / <span id="stepTotal">0</span> · comparisons so far: <b id="stepComps">0</b></div>
+      </div>
+
+      <div class="log-box" id="logBox">Run a match to see the step log.</div>
+
+      <div class="side-panel" id="sidePanel"></div>
+
+      <div class="matches-line" id="matchesLine"></div>
+    </div>
+  </div>
+
+  <!-- ================= PANEL 2: BENCHMARK ================= -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Performance benchmark</h2>
+      <div class="tag">RANDOM TEXT, MULTIPLE PATTERNS</div>
+    </div>
+    <div class="panel-body">
+
+      <div class="controls">
+        <div class="field">
+          <label for="textLen">Random text length</label>
+          <input id="textLen" type="number" value="10000" min="100" max="200000" style="min-width:100px;">
+        </div>
+        <div class="field grow">
+          <label for="patternsInput">Patterns (comma-separated)</label>
+          <input id="patternsInput" type="text" value="AB,ABCD,ABCDAB,ABCDABCD">
+        </div>
+        <button class="btn-primary" id="benchBtn">Run benchmark</button>
+      </div>
+      <div class="hint">Text is generated from the alphabet A–D, matching the reference script. Each pattern is searched once against the same text; comparisons are counted per algorithm.</div>
+
+      <table>
+        <thead><tr><th>Pattern</th><th>Naive</th><th>KMP</th><th>Rabin-Karp</th></tr></thead>
+        <tbody id="benchBody">
+          <tr><td colspan="4" style="text-align:center; color:var(--text-faint); padding:24px 0;">No results yet — run the benchmark above.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="chart" id="chartWrap" style="display:none;">
+        <div class="chart-title">Comparisons per pattern (lower is fewer character checks)</div>
+        <div class="legend">
+          <span><div class="sw" style="background:var(--accent-naive);"></div>Naive</span>
+          <span><div class="sw" style="background:var(--accent-kmp);"></div>KMP</span>
+          <span><div class="sw" style="background:var(--accent-rk);"></div>Rabin-Karp</span>
+        </div>
+        <div id="chartBars"></div>
+      </div>
+
+      <div class="footnote">KMP's comparison count never depends on the pattern's internal repetition thanks to the LPS table, while naive search re-checks from scratch on every partial mismatch. Rabin-Karp only pays character-by-character cost when a rolling hash collides.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---------------- Core algorithms (return matches + comparisons only) ----------------
+
+function computeLps(pattern){
+  const m = pattern.length;
+  const lps = new Array(m).fill(0);
+  let length = 0, i = 1;
+  while(i < m){
+    if(pattern[i] === pattern[length]){
+      length++; lps[i] = length; i++;
+    } else if(length !== 0){
+      length = lps[length - 1];
+    } else {
+      lps[i] = 0; i++;
+    }
+  }
+  return lps;
+}
+
+function naiveSearch(text, pattern){
+  const n = text.length, m = pattern.length;
+  const matches = []; let comparisons = 0;
+  for(let i = 0; i <= n - m; i++){
+    let j = 0;
+    while(j < m){
+      comparisons++;
+      if(text[i+j] !== pattern[j]) break;
+      j++;
+    }
+    if(j === m) matches.push(i);
+  }
+  return {matches, comparisons};
+}
+
+function kmpSearch(text, pattern){
+  const n = text.length, m = pattern.length;
+  const lps = computeLps(pattern);
+  const matches = []; let comparisons = 0;
+  let i = 0, j = 0;
+  while(i < n){
+    comparisons++;
+    if(pattern[j] === text[i]){ i++; j++; }
+    if(j === m){ matches.push(i - j); j = lps[j-1]; }
+    else if(i < n && pattern[j] !== text[i]){
+      if(j !== 0) j = lps[j-1]; else i++;
+    }
+  }
+  return {matches, comparisons};
+}
+
+function rabinKarpSearch(text, pattern, q=101){
+  const n = text.length, m = pattern.length, d = 256;
+  const matches = []; let comparisons = 0;
+  if(m === 0 || m > n) return {matches, comparisons};
+  let h = 1;
+  for(let i = 0; i < m-1; i++) h = (h*d) % q;
+  let pHash = 0, tHash = 0;
+  for(let i = 0; i < m; i++){
+    pHash = (d*pHash + pattern.charCodeAt(i)) % q;
+    tHash = (d*tHash + text.charCodeAt(i)) % q;
+  }
+  for(let s = 0; s <= n-m; s++){
+    if(pHash === tHash){
+      let ok = true;
+      for(let k = 0; k < m; k++){
+        comparisons++;
+        if(text[s+k] !== pattern[k]){ ok = false; break; }
+      }
+      if(ok) matches.push(s);
+    }
+    if(s < n-m){
+      tHash = (d*(tHash - text.charCodeAt(s)*h) + text.charCodeAt(s+m)) % q;
+      if(tHash < 0) tHash += q;
+    }
+  }
+  return {matches, comparisons};
+}
+
+// ---------------- Step-recording versions ----------------
+
+function naiveSteps(text, pattern){
+  const n = text.length, m = pattern.length;
+  const steps = []; let comparisons = 0; const matches = [];
+  for(let i = 0; i <= n - m; i++){
+    let j = 0;
+    while(j < m){
+      comparisons++;
+      const isMatch = text[i+j] === pattern[j];
+      steps.push({type:'compare', i, j, isMatch});
+      if(!isMatch) break;
+      j++;
+    }
+    if(j === m){ matches.push(i); steps.push({type:'match', i, len:m}); }
+  }
+  return {steps, matches, comparisons};
+}
+
+function kmpSteps(text, pattern){
+  const n = text.length, m = pattern.length;
+  const lps = computeLps(pattern);
+  const steps = []; let comparisons = 0; const matches = [];
+  let i = 0, j = 0;
+  while(i < n){
+    comparisons++;
+    const isMatch = pattern[j] === text[i];
+    steps.push({type:'compare', i, j, isMatch});
+    if(isMatch){ i++; j++; }
+    if(j === m){
+      matches.push(i - j);
+      steps.push({type:'match', i: i - j, len: m});
+      j = lps[j-1];
+      steps.push({type:'lps-jump', newJ: j});
+    } else if(i < n && pattern[j] !== text[i]){
+      if(j !== 0){ j = lps[j-1]; steps.push({type:'lps-jump', newJ: j}); }
+      else { i++; steps.push({type:'advance-i', i}); }
+    }
+  }
+  return {steps, matches, comparisons, lps};
+}
+
+function rabinKarpStepsFn(text, pattern, q=101){
+  const n = text.length, m = pattern.length, d = 256;
+  const steps = []; let comparisons = 0; const matches = [];
+  let h = 1;
+  for(let i = 0; i < m-1; i++) h = (h*d) % q;
+  let pHash = 0, tHash = 0;
+  for(let i = 0; i < m; i++){
+    pHash = (d*pHash + pattern.charCodeAt(i)) % q;
+    tHash = (d*tHash + text.charCodeAt(i)) % q;
+  }
+  for(let s = 0; s <= n - m; s++){
+    steps.push({type:'hash-compare', s, pHash, tHash, hashMatch: pHash === tHash});
+    if(pHash === tHash){
+      let ok = true;
+      for(let k = 0; k < m; k++){
+        comparisons++;
+        const isMatch = text[s+k] === pattern[k];
+        steps.push({type:'char-compare', s, k, isMatch});
+        if(!isMatch){ ok = false; break; }
+      }
+      if(ok){ matches.push(s); steps.push({type:'match', s, len: m}); }
+    }
+    if(s < n - m){
+      tHash = (d*(tHash - text.charCodeAt(s)*h) + text.charCodeAt(s+m)) % q;
+      if(tHash < 0) tHash += q;
+    }
+  }
+  return {steps, matches, comparisons, pHash};
+}
+
+// ---------------- Visualizer state ----------------
+
+const CELL_W = 36; // 32px cell + 4px gap
+let run = { naive: null, kmp: null, rk: null };
+let stepIdx = { naive: 0, kmp: 0, rk: 0 };
+let activeAlgo = 'naive';
+let playTimer = null;
+let currentText = '', currentPattern = '';
+
+function buildTextTape(text){
+  const el = document.getElementById('textTape');
+  el.innerHTML = '';
+  [...text].forEach((ch, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.id = 'tchar-' + i;
+    cell.innerHTML = `${ch}<span class="idx">${i}</span>`;
+    el.appendChild(cell);
+  });
+}
+
+function buildPatternTape(pattern){
+  const el = document.getElementById('patternTape');
+  el.innerHTML = '';
+  [...pattern].forEach((ch, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell pending';
+    cell.id = 'pchar-' + i;
+    cell.innerHTML = `${ch}<span class="idx">${i}</span>`;
+    el.appendChild(cell);
+  });
+}
+
+function computeDisplayState(algo, steps, uptoIdx, m, text, pattern){
+  let patternStates = new Array(m).fill('pending');
+  let currentAlignment = 0;
+  const matchesSoFar = [];
+  let comparisonsSoFar = 0;
+  const logLines = [];
+  let lastPHash = null, lastTHash = null;
+
+  for(let idx = 0; idx <= uptoIdx && idx < steps.length; idx++){
+    const st = steps[idx];
+    if(st.type === 'compare'){
+      comparisonsSoFar++;
+      const align = st.i - st.j;
+      if(align !== currentAlignment){ patternStates = new Array(m).fill('pending'); currentAlignment = align; }
+      patternStates[st.j] = st.isMatch ? 'match' : 'mismatch';
+      logLines.push(`i=${st.i}, j=${st.j}: text[${st.i}]='${text[st.i]}' vs pattern[${st.j}]='${pattern[st.j]}' → ${st.isMatch ? 'match' : 'mismatch'}`);
+    } else if(st.type === 'char-compare'){
+      comparisonsSoFar++;
+      if(st.s !== currentAlignment){ patternStates = new Array(m).fill('pending'); currentAlignment = st.s; }
+      patternStates[st.k] = st.isMatch ? 'match' : 'mismatch';
+      logLines.push(`shift=${st.s}, k=${st.k}: text[${st.s+st.k}]='${text[st.s+st.k]}' vs pattern[${st.k}]='${pattern[st.k]}' → ${st.isMatch ? 'match' : 'mismatch'}`);
+    } else if(st.type === 'hash-compare'){
+      currentAlignment = st.s;
+      patternStates = new Array(m).fill('pending');
+      lastPHash = st.pHash; lastTHash = st.tHash;
+      logLines.push(`shift=${st.s}: window hash ${st.tHash} vs pattern hash ${st.pHash} → ${st.hashMatch ? 'check characters' : 'skip (no collision)'}`);
+    } else if(st.type === 'match'){
+      const startIdx = st.i !== undefined ? st.i : st.s;
+      matchesSoFar.push(startIdx);
+      patternStates = new Array(m).fill('match');
+      currentAlignment = startIdx;
+      logLines.push(`✓ match found at index ${startIdx}`);
+    } else if(st.type === 'lps-jump'){
+      logLines.push(`no full match → LPS fallback, j=${st.newJ}`);
+    } else if(st.type === 'advance-i'){
+      logLines.push(`j=0 mismatch → advance i to ${st.i}`);
+    }
+  }
+  return {patternStates, currentAlignment, matchesSoFar, comparisonsSoFar, logLines, lastPHash, lastTHash};
+}
+
+function renderAlgo(){
+  const algo = activeAlgo;
+  const r = run[algo];
+  if(!r) return;
+  const idx = stepIdx[algo];
+  const m = currentPattern.length;
+  const state = computeDisplayState(algo, r.steps, idx - 1, m, currentText, currentPattern);
+
+  // pattern position
+  document.getElementById('patternTape').parentElement.style.marginLeft = (state.currentAlignment * CELL_W) + 'px';
+
+  // reset text cells
+  [...currentText].forEach((_, i) => {
+    const c = document.getElementById('tchar-' + i);
+    if(c) c.className = 'cell';
+  });
+  // color pattern cells + corresponding text cells
+  for(let k = 0; k < m; k++){
+    const pc = document.getElementById('pchar-' + k);
+    if(!pc) continue;
+    pc.className = 'cell ' + state.patternStates[k];
+    const textIdx = state.currentAlignment + k;
+    const tc = document.getElementById('tchar-' + textIdx);
+    if(tc && state.patternStates[k] !== 'pending') tc.className = 'cell ' + state.patternStates[k];
+  }
+
+  document.getElementById('stepNum').textContent = Math.min(idx, r.steps.length);
+  document.getElementById('stepTotal').textContent = r.steps.length;
+  document.getElementById('stepComps').textContent = state.comparisonsSoFar;
+
+  const logBox = document.getElementById('logBox');
+  const last8 = state.logLines.slice(-8);
+  logBox.innerHTML = last8.length
+    ? last8.map((l, i) => i === last8.length - 1 ? `<div class="cur">${l}</div>` : `<div>${l}</div>`).join('')
+    : 'Press "Next" to begin stepping.';
+  logBox.scrollTop = logBox.scrollHeight;
+
+  document.getElementById('matchesLine').innerHTML = state.matchesSoFar.length
+    ? `Matches found so far: <b>[${state.matchesSoFar.join(', ')}]</b>`
+    : `Matches found so far: <b>none yet</b>`;
+
+  renderSidePanel(algo, state);
+
+  document.getElementById('prevBtn').disabled = idx <= 0;
+  document.getElementById('nextBtn').disabled = idx >= r.steps.length;
+}
+
+function renderSidePanel(algo, state){
+  const el = document.getElementById('sidePanel');
+  el.innerHTML = '';
+  if(algo === 'kmp'){
+    const box = document.createElement('div');
+    box.className = 'info-box';
+    box.innerHTML = `<div class="info-title">LPS table (failure function)</div><div class="lps-table">${
+      [...currentPattern].map((ch, i) => `<div class="lps-cell">${run.kmp.lps[i]}</div>`).join('')
+    }</div>`;
+    el.appendChild(box);
+    el.style.gridTemplateColumns = '1fr';
+  } else if(algo === 'rk'){
+    const box = document.createElement('div');
+    box.className = 'info-box';
+    const hashOk = state.lastPHash !== null && state.lastPHash === state.lastTHash;
+    box.innerHTML = `
+      <div class="info-title">Rolling hash</div>
+      <div class="hash-line">pattern hash: <b>${state.lastPHash ?? '–'}</b></div>
+      <div class="hash-line ${hashOk ? 'match-hash' : ''}">window hash: <b>${state.lastTHash ?? '–'}</b></div>
+    `;
+    el.appendChild(box);
+    el.style.gridTemplateColumns = '1fr';
+  } else {
+    el.style.gridTemplateColumns = '1fr';
+  }
+}
+
+function resetSteps(algo){
+  stepIdx[algo] = 0;
+}
+
+function nextStep(){
+  const algo = activeAlgo;
+  const r = run[algo];
+  if(!r || stepIdx[algo] >= r.steps.length) return;
+  stepIdx[algo]++;
+  renderAlgo();
+}
+
+function prevStep(){
+  const algo = activeAlgo;
+  if(stepIdx[algo] <= 0) return;
+  stepIdx[algo]--;
+  renderAlgo();
+}
+
+function playSteps(){
+  const algo = activeAlgo;
+  const r = run[algo];
+  if(!r) return;
+  clearInterval(playTimer);
+  const btn = document.getElementById('playBtn');
+  btn.textContent = '⏸ Pause';
+  playTimer = setInterval(() => {
+    if(stepIdx[algo] >= r.steps.length){
+      clearInterval(playTimer);
+      btn.textContent = '▶ Play';
+      return;
+    }
+    stepIdx[algo]++;
+    renderAlgo();
+  }, 380);
+}
+
+document.getElementById('nextBtn').addEventListener('click', () => { clearInterval(playTimer); document.getElementById('playBtn').textContent = '▶ Play'; nextStep(); });
+document.getElementById('prevBtn').addEventListener('click', () => { clearInterval(playTimer); document.getElementById('playBtn').textContent = '▶ Play'; prevStep(); });
+document.getElementById('resetBtn').addEventListener('click', () => { clearInterval(playTimer); document.getElementById('playBtn').textContent = '▶ Play'; resetSteps(activeAlgo); renderAlgo(); });
+document.getElementById('playBtn').addEventListener('click', () => {
+  if(playTimer){ clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').textContent = '▶ Play'; }
+  else playSteps();
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    clearInterval(playTimer); playTimer = null;
+    document.getElementById('playBtn').textContent = '▶ Play';
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeAlgo = tab.dataset.algo;
+    const label = document.getElementById('algoLabel');
+    const names = {naive:['Naive search','naive-dot'], kmp:['KMP search','kmp-dot'], rk:['Rabin-Karp search','rk-dot']};
+    label.innerHTML = `<div class="dot ${names[activeAlgo][1]}"></div>${names[activeAlgo][0]}`;
+    renderAlgo();
+  });
+});
+
+function runMatch(){
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.textContent = '';
+  const text = document.getElementById('textInput').value;
+  const pattern = document.getElementById('patternInput').value;
+
+  if(!text.length || !pattern.length){ errorEl.textContent = '⚠ Text and pattern must both be non-empty.'; return; }
+  if(pattern.length > text.length){ errorEl.textContent = '⚠ Pattern is longer than the text.'; return; }
+
+  currentText = text; currentPattern = pattern;
+
+  run.naive = naiveSteps(text, pattern);
+  run.kmp = kmpSteps(text, pattern);
+  run.rk = rabinKarpStepsFn(text, pattern);
+  stepIdx = { naive: run.naive.steps.length, kmp: run.kmp.steps.length, rk: run.rk.steps.length };
+
+  buildTextTape(text);
+  buildPatternTape(pattern);
+
+  const minComps = Math.min(run.naive.comparisons, run.kmp.comparisons, run.rk.comparisons);
+  const summary = document.getElementById('summaryRow');
+  const chipData = [
+    {name:'Naive', c: run.naive.comparisons, cls:''},
+    {name:'KMP', c: run.kmp.comparisons, cls:''},
+    {name:'Rabin-Karp', c: run.rk.comparisons, cls:''}
+  ];
+  summary.innerHTML = chipData.map(d => `<div class="sum-chip ${d.c === minComps ? 'fastest' : ''}">${d.name}: <b>${d.c}</b> comparisons${d.c===minComps ? ' — fewest' : ''}</div>`).join('')
+    + `<div class="sum-chip">matches: <b>[${run.kmp.matches.join(', ')}]</b></div>`;
+
+  renderAlgo();
+}
+
+document.getElementById('runBtn').addEventListener('click', runMatch);
+
+// ---------------- Benchmark ----------------
+
+function randomText(len){
+  const alphabet = 'ABCD';
+  let out = '';
+  for(let i = 0; i < len; i++) out += alphabet[Math.floor(Math.random()*alphabet.length)];
+  return out;
+}
+
+function runBenchmark(){
+  const btn = document.getElementById('benchBtn');
+  const len = Math.max(100, Math.min(200000, parseInt(document.getElementById('textLen').value) || 10000));
+  const patternsRaw = document.getElementById('patternsInput').value;
+  const patterns = patternsRaw.split(',').map(s => s.trim()).filter(s => s.length);
+  if(!patterns.length){ alert('Enter at least one pattern.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+
+  setTimeout(() => {
+    const text = randomText(len);
+    const results = patterns.map(p => ({
+      pattern: p,
+      naive: naiveSearch(text, p).comparisons,
+      kmp: kmpSearch(text, p).comparisons,
+      rk: rabinKarpSearch(text, p).comparisons
+    }));
+    renderBenchmark(results);
+    btn.disabled = false;
+    btn.textContent = 'Run benchmark';
+  }, 30);
+}
+
+function renderBenchmark(results){
+  const body = document.getElementById('benchBody');
+  body.innerHTML = '';
+  results.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.pattern}</td>
+      <td class="naive-col">${r.naive}</td>
+      <td class="kmp-col">${r.kmp}</td>
+      <td class="rk-col">${r.rk}</td>
+    `;
+    body.appendChild(tr);
+  });
+
+  const chartWrap = document.getElementById('chartWrap');
+  const chartBars = document.getElementById('chartBars');
+  chartWrap.style.display = 'block';
+  chartBars.innerHTML = '';
+  const maxC = Math.max(...results.flatMap(r => [r.naive, r.kmp, r.rk])) || 1;
+
+  results.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    const nPct = Math.max(1.5, (r.naive/maxC)*100);
+    const kPct = Math.max(1.5, (r.kmp/maxC)*100);
+    const rPct = Math.max(1.5, (r.rk/maxC)*100);
+    row.innerHTML = `
+      <div class="bar-pattern">${r.pattern}</div>
+      <div class="bar-track">
+        <div class="bar naive-bar" style="width:${nPct}%"></div>
+        <div class="bar kmp-bar" style="width:${kPct}%"></div>
+        <div class="bar rk-bar" style="width:${rPct}%"></div>
+      </div>
+    `;
+    chartBars.appendChild(row);
+  });
+}
+
+document.getElementById('benchBtn').addEventListener('click', runBenchmark);
+
+// Run default example on load
+runMatch();
+</script>
+</body>
+</html>
