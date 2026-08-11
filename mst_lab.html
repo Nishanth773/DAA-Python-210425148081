@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MST Lab · Kruskal vs Prim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #fbfbfd;
+    --panel: #ffffff;
+    --panel-2: #f2f4f8;
+    --grid: rgba(15,23,42,0.05);
+    --border: rgba(15,23,42,0.12);
+    --text: #12161f;
+    --text-dim: #5b6478;
+    --text-faint: #93a0b4;
+    --accent-kruskal: #0f766e;
+    --accent-kruskal-dim: rgba(15,118,110,0.10);
+    --accent-prim: #b45309;
+    --accent-prim-dim: rgba(180,83,9,0.10);
+    --danger: #dc2626;
+    --danger-dim: rgba(220,38,38,0.08);
+    --ok: #16a34a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      var(--bg);
+    color:var(--text); font-family:'Inter', sans-serif; min-height:100vh; padding: 48px 24px 80px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  .eyebrow{font-family:'JetBrains Mono', monospace;font-size:12px;letter-spacing:0.14em;color:var(--accent-kruskal);display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent-kruskal);box-shadow:0 0 8px var(--accent-kruskal);}
+  h1{font-family:'Space Grotesk', sans-serif;font-size:clamp(28px,5vw,46px);line-height:1.08;margin:0 0 16px;letter-spacing:-0.01em;}
+  h1 span{color:var(--text-dim); font-weight:500;}
+  .sub{color:var(--text-dim);font-size:15.5px;max-width:660px;line-height:1.6;}
+  .complexity-row{display:flex; gap:14px; margin-top:22px; flex-wrap:wrap;}
+  .complexity-chip{font-family:'JetBrains Mono', monospace;font-size:12px;padding:7px 12px;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);background:var(--panel);}
+  .complexity-chip b{color:var(--text); font-weight:600;}
+  .complexity-chip.k-c{border-color:rgba(94,234,212,0.35);}
+  .complexity-chip.p-c{border-color:rgba(251,191,36,0.35);}
+
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-top:36px;overflow:hidden;}
+  .panel-head{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .panel-head h2{font-family:'Space Grotesk', sans-serif;font-size:19px;margin:0;font-weight:600;}
+  .panel-head .tag{font-family:'JetBrains Mono', monospace;font-size:11px;color:var(--text-faint);letter-spacing:0.04em;}
+  .panel-body{padding:24px;}
+
+  .controls{display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-bottom:20px;}
+  .field{display:flex; flex-direction:column; gap:6px;}
+  .field label{font-family:'JetBrains Mono', monospace;font-size:11px;color:var(--text-faint);letter-spacing:0.05em;}
+  .field input, .field textarea{background:var(--panel-2);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono', monospace;font-size:13px;padding:9px 10px;border-radius:7px;outline:none;transition:border-color .15s;}
+  .field input:focus, .field textarea:focus{border-color:var(--accent-kruskal);}
+  .field.grow{flex:1; min-width:260px;}
+  .field.grow textarea{width:100%; min-height:96px; resize:vertical; line-height:1.6;}
+  .field input{min-width:90px;}
+
+  button{font-family:'Space Grotesk', sans-serif;font-weight:600;font-size:13.5px;padding:10px 18px;border-radius:7px;border:1px solid transparent;cursor:pointer;transition:transform .12s, opacity .12s, border-color .12s;}
+  button:active{transform:scale(0.97);}
+  .btn-primary{background:var(--accent-kruskal);color:#ffffff;}
+  .btn-primary:hover{opacity:0.9;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text-dim);}
+  .btn-ghost:hover{border-color:var(--text-dim); color:var(--text);}
+  .btn-ghost.small{padding:7px 12px; font-size:12.5px;}
+  button:disabled{opacity:0.35; cursor:not-allowed;}
+
+  .error{font-family:'JetBrains Mono', monospace;font-size:12.5px;color:var(--danger);margin:-6px 0 16px;min-height:1px;}
+  .hint{font-size:12.5px;color:var(--text-faint);margin:-8px 0 20px;}
+
+  .summary-row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:22px;}
+  .sum-chip{font-family:'JetBrains Mono', monospace; font-size:12px; padding:8px 12px; border-radius:7px; border:1px solid var(--border); background:var(--panel-2); color:var(--text-dim);}
+  .sum-chip b{color:var(--text);}
+  .sum-chip.ok-chip{border-color:var(--ok); color:var(--ok);}
+
+  .tabs{display:flex; gap:6px; margin-bottom:18px; border-bottom:1px solid var(--border);}
+  .tab{font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:13.5px; padding:10px 16px; cursor:pointer; color:var(--text-faint); border-bottom:2px solid transparent; transition:color .15s, border-color .15s; user-select:none;}
+  .tab.active[data-algo="kruskal"]{color:var(--accent-kruskal); border-color:var(--accent-kruskal);}
+  .tab.active[data-algo="prim"]{color:var(--accent-prim); border-color:var(--accent-prim);}
+
+  .algo-label{font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:13.5px; margin-bottom:12px; display:flex; align-items:center; gap:10px;}
+  .algo-label .dot{width:8px;height:8px;border-radius:50%;}
+  .k-dot{background:var(--accent-kruskal);}
+  .p-dot{background:var(--accent-prim);}
+
+  .graph-wrap{background:var(--panel-2); border:1px solid var(--border); border-radius:10px; overflow:hidden;}
+  svg{display:block; width:100%; height:auto;}
+  .edge-label{font-family:'JetBrains Mono', monospace; font-size:10px; fill:var(--text-dim);}
+  .node-label{font-family:'JetBrains Mono', monospace; font-size:12px; font-weight:700; fill:var(--text);}
+
+  .step-controls{display:flex; align-items:center; gap:10px; margin:18px 0; flex-wrap:wrap;}
+  .step-counter{font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--text-dim); margin-left:4px;}
+  .step-counter b{color:var(--text);}
+
+  .log-box{background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:12px 14px; font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--text-dim); max-height:150px; overflow-y:auto; line-height:1.7; margin-bottom:18px;}
+  .log-box .cur{color:var(--text); font-weight:600;}
+
+  .legend-row{display:flex; gap:18px; flex-wrap:wrap; margin-bottom:16px; font-family:'JetBrains Mono', monospace; font-size:11.5px; color:var(--text-dim);}
+  .legend-row span{display:flex; align-items:center; gap:6px;}
+  .legend-row .sw{width:16px; height:3px; border-radius:2px;}
+  .legend-row .sw.dashed{background:repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);}
+
+  .mst-list{font-family:'JetBrains Mono', monospace; font-size:12.5px; color:var(--text-dim); margin-top:18px; padding-top:16px; border-top:1px solid var(--border);}
+  .mst-list b{color:var(--text);}
+
+  table{width:100%; border-collapse:collapse; font-family:'JetBrains Mono', monospace; font-size:12.5px;}
+  th, td{text-align:right; padding:10px 12px; border-bottom:1px solid var(--border);}
+  th:first-child, td:first-child{text-align:left; color:var(--text-dim);}
+  th{color:var(--text-faint); font-weight:500; letter-spacing:0.03em; font-size:11px; text-transform:uppercase;}
+  td{color:var(--text);}
+  td.k-col{color:var(--accent-kruskal);}
+  td.p-col{color:var(--accent-prim);}
+  tr:last-child td{border-bottom:none;}
+
+  .chart{margin-top:28px;}
+  .chart-title{font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--text-faint); letter-spacing:0.05em; margin-bottom:14px; text-transform:uppercase;}
+  .bar-row{display:flex; align-items:center; gap:12px; margin-bottom:12px;}
+  .bar-size{width:70px; flex-shrink:0; font-family:'JetBrains Mono', monospace; font-size:11.5px; color:var(--text-dim); text-align:right;}
+  .bar-track{flex:1; display:flex; flex-direction:column; gap:3px;}
+  .bar{height:9px; border-radius:3px; transition:width .5s ease;}
+  .bar.k-bar{background:var(--accent-kruskal);}
+  .bar.p-bar{background:var(--accent-prim);}
+
+  .footnote{margin-top:14px; font-size:12px; color:var(--text-faint); line-height:1.6;}
+
+  @media (max-width:640px){
+    body{padding:32px 14px 60px;}
+    .panel-body{padding:18px;}
+    .bar-size{width:54px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">GRAPH LAB — MINIMUM SPANNING TREE</div>
+  <h1>Kruskal <span>vs</span> Prim</h1>
+  <p class="sub">Build a minimum spanning tree two ways: Kruskal sorts every edge and greedily unions components; Prim grows a single tree outward from a start node using a priority queue.</p>
+  <div class="complexity-row">
+    <div class="complexity-chip k-c">Kruskal — <b>O(E log E)</b>, union-find</div>
+    <div class="complexity-chip p-c">Prim — <b>O(E log V)</b>, binary heap</div>
+  </div>
+
+  <!-- ================= PANEL 1: VISUALIZER ================= -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Build the tree — step by step</h2>
+      <div class="tag">WEIGHTED, UNDIRECTED, CONNECTED GRAPH</div>
+    </div>
+    <div class="panel-body">
+
+      <div class="controls">
+        <div class="field grow">
+          <label for="edgesInput">Edges — one per line: weight,u,v</label>
+          <textarea id="edgesInput">7,0,1
+5,0,3
+8,1,2
+9,1,3
+7,1,4
+5,2,4
+15,3,4
+6,3,5
+8,4,5
+9,4,6
+11,5,6</textarea>
+        </div>
+        <div class="field">
+          <label for="nodeCount">Node count</label>
+          <input id="nodeCount" type="number" value="7" min="2" max="60">
+        </div>
+        <div class="field">
+          <label for="startNode">Prim start node</label>
+          <input id="startNode" type="number" value="0" min="0">
+        </div>
+        <button class="btn-primary" id="runBtn">Build MST</button>
+      </div>
+      <div class="error" id="errorMsg"></div>
+
+      <div class="summary-row" id="summaryRow"></div>
+
+      <div class="tabs">
+        <div class="tab active" data-algo="kruskal">Kruskal</div>
+        <div class="tab" data-algo="prim">Prim</div>
+      </div>
+
+      <div class="algo-label" id="algoLabel"><div class="dot k-dot"></div>Kruskal — sorted edge, union-find</div>
+
+      <div class="legend-row" id="legendRow"></div>
+
+      <div class="graph-wrap"><svg id="graphSvg" viewBox="0 0 640 440"></svg></div>
+
+      <div class="step-controls">
+        <button class="btn-ghost small" id="prevBtn">◀ Prev</button>
+        <button class="btn-ghost small" id="nextBtn">Next ▶</button>
+        <button class="btn-ghost small" id="playBtn">▶ Play</button>
+        <button class="btn-ghost small" id="resetBtn">Reset</button>
+        <div class="step-counter">step <b id="stepNum">0</b> / <span id="stepTotal">0</span> · MST cost so far: <b id="stepCost">0</b></div>
+      </div>
+
+      <div class="log-box" id="logBox">Build an MST to see the step log.</div>
+
+      <div class="mst-list" id="mstList"></div>
+    </div>
+  </div>
+
+  <!-- ================= PANEL 2: BENCHMARK ================= -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Performance benchmark</h2>
+      <div class="tag">RANDOM CONNECTED GRAPHS</div>
+    </div>
+    <div class="panel-body">
+
+      <div class="controls">
+        <div class="field grow">
+          <label for="nSizesInput">Node counts (comma-separated)</label>
+          <input id="nSizesInput" type="text" value="50,200,500,1000,2000">
+        </div>
+        <div class="field">
+          <label for="densityInput">Extra edges per node</label>
+          <input id="densityInput" type="number" value="3" min="0" max="20">
+        </div>
+        <button class="btn-primary" id="benchBtn">Run benchmark</button>
+      </div>
+      <div class="hint">Each size gets a fresh random connected graph (a random spanning tree, plus extra random edges with random weights). Both algorithms run on the identical graph.</div>
+
+      <table>
+        <thead><tr><th>Nodes</th><th>Kruskal (ms)</th><th>Prim (ms)</th><th>Kruskal cost</th><th>Prim cost</th></tr></thead>
+        <tbody id="benchBody">
+          <tr><td colspan="5" style="text-align:center; color:var(--text-faint); padding:24px 0;">No results yet — run the benchmark above.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="chart" id="chartWrap" style="display:none;">
+        <div class="chart-title">Average build time (lower is faster)</div>
+        <div id="chartBars"></div>
+      </div>
+
+      <div class="footnote">Both algorithms find a globally minimum-cost tree, so their total costs always match on a connected graph — only the path they take, and how their runtime scales, differ. Kruskal tends to win on sparse graphs; Prim (with a binary heap) tends to win as edge density grows.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---------------- Union-Find ----------------
+class UnionFind{
+  constructor(n){ this.parent = Array.from({length:n}, (_,i)=>i); this.rank = new Array(n).fill(0); }
+  find(x){ if(this.parent[x] !== x) this.parent[x] = this.find(this.parent[x]); return this.parent[x]; }
+  union(x,y){
+    let rx = this.find(x), ry = this.find(y);
+    if(rx === ry) return false;
+    if(this.rank[rx] < this.rank[ry]) [rx,ry] = [ry,rx];
+    this.parent[ry] = rx;
+    if(this.rank[rx] === this.rank[ry]) this.rank[rx]++;
+    return true;
+  }
+}
+
+// ---------------- Binary min-heap (for Prim) ----------------
+class MinHeap{
+  constructor(){ this.a = []; }
+  size(){ return this.a.length; }
+  push(item){ // item: [weight, node]
+    this.a.push(item);
+    let i = this.a.length - 1;
+    while(i > 0){
+      const p = (i-1) >> 1;
+      if(this.a[p][0] <= this.a[i][0]) break;
+      [this.a[p], this.a[i]] = [this.a[i], this.a[p]];
+      i = p;
+    }
+  }
+  pop(){
+    const top = this.a[0];
+    const last = this.a.pop();
+    if(this.a.length){
+      this.a[0] = last;
+      let i = 0;
+      while(true){
+        let l = 2*i+1, r = 2*i+2, s = i;
+        if(l < this.a.length && this.a[l][0] < this.a[s][0]) s = l;
+        if(r < this.a.length && this.a[r][0] < this.a[s][0]) s = r;
+        if(s === i) break;
+        [this.a[s], this.a[i]] = [this.a[i], this.a[s]];
+        i = s;
+      }
+    }
+    return top;
+  }
+}
+
+// ---------------- Core algorithms (fast, no step recording) ----------------
+
+function kruskalFast(n, edges){
+  const sorted = edges.slice().sort((a,b) => a[0]-b[0]);
+  const uf = new UnionFind(n);
+  const mst = []; let cost = 0;
+  for(const [w,u,v] of sorted){
+    if(uf.union(u,v)){ mst.push([u,v,w]); cost += w; if(mst.length === n-1) break; }
+  }
+  return {mst, cost};
+}
+
+function primFast(n, adj, start=0){
+  const key = new Array(n).fill(Infinity);
+  const parent = new Array(n).fill(-1);
+  const inMST = new Array(n).fill(false);
+  key[start] = 0;
+  const pq = new MinHeap(); pq.push([0, start]);
+  const mst = []; let cost = 0;
+  while(pq.size()){
+    const [w,u] = pq.pop();
+    if(inMST[u]) continue;
+    inMST[u] = true;
+    if(parent[u] !== -1){ mst.push([parent[u], u, w]); cost += w; }
+    for(const [v,wt] of (adj[u] || [])){
+      if(!inMST[v] && wt < key[v]){ key[v] = wt; parent[v] = u; pq.push([wt, v]); }
+    }
+  }
+  return {mst, cost};
+}
+
+// ---------------- Step-recording versions ----------------
+
+function kruskalSteps(n, edges){
+  const sorted = edges.slice().sort((a,b) => a[0]-b[0]);
+  const uf = new UnionFind(n);
+  const steps = []; const mst = []; let cost = 0;
+  for(const [w,u,v] of sorted){
+    if(uf.union(u,v)){
+      mst.push([u,v,w]); cost += w;
+      steps.push({type:'add', u, v, w});
+      if(mst.length === n-1){ steps.push({type:'complete'}); break; }
+    } else {
+      steps.push({type:'reject', u, v, w});
+    }
+  }
+  return {steps, mst, cost, sortedEdges: sorted};
+}
+
+function primSteps(n, adj, start=0){
+  const key = new Array(n).fill(Infinity);
+  const parent = new Array(n).fill(-1);
+  const inMST = new Array(n).fill(false);
+  key[start] = 0;
+  const pq = new MinHeap(); pq.push([0, start]);
+  const steps = []; const mst = []; let cost = 0;
+  while(pq.size()){
+    const [w,u] = pq.pop();
+    steps.push({type:'pop', u, w});
+    if(inMST[u]){ steps.push({type:'skip', u}); continue; }
+    inMST[u] = true;
+    if(parent[u] !== -1){
+      mst.push([parent[u], u, w]); cost += w;
+      steps.push({type:'add', u:parent[u], v:u, w});
+    }
+    for(const [v,wt] of (adj[u] || [])){
+      if(!inMST[v] && wt < key[v]){
+        key[v] = wt; parent[v] = u;
+        pq.push([wt, v]);
+        steps.push({type:'relax', u, v, w:wt});
+      }
+    }
+  }
+  return {steps, mst, cost};
+}
+
+// ---------------- Graph layout & rendering ----------------
+
+let currentN = 0, currentEdges = [], currentAdj = {};
+let run = { kruskal: null, prim: null };
+let stepIdx = { kruskal: 0, prim: 0 };
+let activeAlgo = 'kruskal';
+let playTimer = null;
+let nodePos = [];
+
+function computeLayout(n){
+  const cx = 320, cy = 220, r = Math.min(180, 60 + n * 3);
+  nodePos = [];
+  for(let i = 0; i < n; i++){
+    const angle = (2 * Math.PI * i) / n - Math.PI/2;
+    nodePos.push({ x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) });
+  }
+}
+
+function edgeKey(u,v){ return u < v ? `${u}-${v}` : `${v}-${u}`; }
+
+function computeDisplayState(algo, steps, uptoIdx){
+  const kEdgeState = {};   // for kruskal: 'added' | 'rejected'
+  const pEdgeState = {};   // for prim: 'added'
+  const pFrontier = {};    // v -> {u, w} tentative
+  const logLines = [];
+  let costSoFar = 0;
+  let currentU = null;
+
+  for(let idx = 0; idx <= uptoIdx && idx < steps.length; idx++){
+    const st = steps[idx];
+    if(algo === 'kruskal'){
+      if(st.type === 'add'){
+        kEdgeState[edgeKey(st.u, st.v)] = 'added';
+        costSoFar += st.w;
+        logLines.push(`edge (${st.u}-${st.v}) w=${st.w}: different components → add to MST`);
+      } else if(st.type === 'reject'){
+        kEdgeState[edgeKey(st.u, st.v)] = 'rejected';
+        logLines.push(`edge (${st.u}-${st.v}) w=${st.w}: same component → skip (would form a cycle)`);
+      } else if(st.type === 'complete'){
+        logLines.push(`✓ MST complete — n-1 edges added`);
+      }
+    } else {
+      if(st.type === 'pop'){
+        currentU = st.u;
+        logLines.push(`pop (${st.u}, key=${st.w}) from priority queue`);
+      } else if(st.type === 'skip'){
+        logLines.push(`node ${st.u} already in MST → skip`);
+      } else if(st.type === 'add'){
+        pEdgeState[edgeKey(st.u, st.v)] = 'added';
+        delete pFrontier[st.v];
+        costSoFar += st.w;
+        logLines.push(`add edge (${st.u}-${st.v}) w=${st.w} to MST`);
+      } else if(st.type === 'relax'){
+        pFrontier[st.v] = { u: st.u, w: st.w };
+        logLines.push(`relax: key[${st.v}] = ${st.w} via node ${st.u}`);
+      }
+    }
+  }
+  return { kEdgeState, pEdgeState, pFrontier, logLines, costSoFar };
+}
+
+function buildGraphSkeleton(){
+  const svg = document.getElementById('graphSvg');
+  svg.innerHTML = '';
+  // edges (drawn first, under nodes)
+  currentEdges.forEach(([w,u,v]) => {
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('id', 'edge-' + edgeKey(u,v));
+    line.setAttribute('x1', nodePos[u].x); line.setAttribute('y1', nodePos[u].y);
+    line.setAttribute('x2', nodePos[v].x); line.setAttribute('y2', nodePos[v].y);
+    line.setAttribute('stroke', 'rgba(15,23,42,0.16)');
+    line.setAttribute('stroke-width', '2');
+    svg.appendChild(line);
+
+    const mx = (nodePos[u].x + nodePos[v].x) / 2, my = (nodePos[u].y + nodePos[v].y) / 2;
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('id', 'label-' + edgeKey(u,v));
+    label.setAttribute('x', mx); label.setAttribute('y', my - 4);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('class', 'edge-label');
+    label.textContent = w;
+    svg.appendChild(label);
+  });
+  // nodes (drawn on top)
+  nodePos.forEach((p, i) => {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('id', 'node-' + i);
+    circle.setAttribute('cx', p.x); circle.setAttribute('cy', p.y);
+    circle.setAttribute('r', 16);
+    circle.setAttribute('fill', '#ffffff');
+    circle.setAttribute('stroke', 'rgba(15,23,42,0.28)');
+    circle.setAttribute('stroke-width', '2');
+    svg.appendChild(circle);
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', p.x); label.setAttribute('y', p.y + 4);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('class', 'node-label');
+    label.setAttribute('fill', 'var(--text)');
+    label.textContent = i;
+    svg.appendChild(label);
+  });
+}
+
+function renderAlgo(){
+  const algo = activeAlgo;
+  const r = run[algo];
+  if(!r) return;
+  const idx = stepIdx[algo];
+  const state = computeDisplayState(algo, r.steps, idx - 1);
+  const accent = algo === 'kruskal' ? '#5eead4' : '#fbbf24';
+
+  // reset all edges/nodes to base
+  currentEdges.forEach(([w,u,v]) => {
+    const line = document.getElementById('edge-' + edgeKey(u,v));
+    line.setAttribute('stroke', 'rgba(15,23,42,0.16)');
+    line.setAttribute('stroke-width', '2');
+    line.removeAttribute('stroke-dasharray');
+  });
+  nodePos.forEach((p,i) => {
+    const c = document.getElementById('node-' + i);
+    c.setAttribute('fill', '#ffffff');
+    c.setAttribute('stroke', 'rgba(15,23,42,0.28)');
+  });
+
+  if(algo === 'kruskal'){
+    const touchedNodes = new Set();
+    Object.entries(state.kEdgeState).forEach(([key, status]) => {
+      const line = document.getElementById('edge-' + key);
+      if(status === 'added'){
+        line.setAttribute('stroke', accent);
+        line.setAttribute('stroke-width', '4');
+        const [u,v] = key.split('-').map(Number);
+        touchedNodes.add(u); touchedNodes.add(v);
+      } else {
+        line.setAttribute('stroke', 'var(--danger)');
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-dasharray', '4 3');
+      }
+    });
+    touchedNodes.forEach(i => {
+      const c = document.getElementById('node-' + i);
+      c.setAttribute('stroke', accent);
+      c.setAttribute('fill', 'rgba(94,234,212,0.18)');
+    });
+  } else {
+    const touchedNodes = new Set();
+    Object.entries(state.pEdgeState).forEach(([key, status]) => {
+      const line = document.getElementById('edge-' + key);
+      line.setAttribute('stroke', accent);
+      line.setAttribute('stroke-width', '4');
+      const [u,v] = key.split('-').map(Number);
+      touchedNodes.add(u); touchedNodes.add(v);
+    });
+    Object.entries(state.pFrontier).forEach(([v, info]) => {
+      const key = edgeKey(Number(v), info.u);
+      const line = document.getElementById('edge-' + key);
+      if(line && line.getAttribute('stroke-width') !== '4'){
+        line.setAttribute('stroke', accent);
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('stroke-dasharray', '4 3');
+      }
+    });
+    touchedNodes.forEach(i => {
+      const c = document.getElementById('node-' + i);
+      c.setAttribute('stroke', accent);
+      c.setAttribute('fill', 'rgba(251,191,36,0.18)');
+    });
+  }
+
+  document.getElementById('stepNum').textContent = Math.min(idx, r.steps.length);
+  document.getElementById('stepTotal').textContent = r.steps.length;
+  document.getElementById('stepCost').textContent = state.costSoFar;
+
+  const logBox = document.getElementById('logBox');
+  const last8 = state.logLines.slice(-8);
+  logBox.innerHTML = last8.length
+    ? last8.map((l,i) => i === last8.length-1 ? `<div class="cur">${l}</div>` : `<div>${l}</div>`).join('')
+    : 'Press "Next" to begin stepping.';
+  logBox.scrollTop = logBox.scrollHeight;
+
+  document.getElementById('prevBtn').disabled = idx <= 0;
+  document.getElementById('nextBtn').disabled = idx >= r.steps.length;
+}
+
+function renderLegend(){
+  const algo = activeAlgo;
+  const el = document.getElementById('legendRow');
+  if(algo === 'kruskal'){
+    el.innerHTML = `
+      <span style="color:var(--accent-kruskal);"><div class="sw" style="background:var(--accent-kruskal);"></div>added to MST</span>
+      <span style="color:var(--danger);"><div class="sw dashed"></div>rejected (would cycle)</span>
+    `;
+  } else {
+    el.innerHTML = `
+      <span style="color:var(--accent-prim);"><div class="sw" style="background:var(--accent-prim);"></div>added to MST</span>
+      <span style="color:var(--accent-prim);"><div class="sw dashed"></div>frontier candidate</span>
+    `;
+  }
+}
+
+function nextStep(){
+  const algo = activeAlgo, r = run[algo];
+  if(!r || stepIdx[algo] >= r.steps.length) return;
+  stepIdx[algo]++; renderAlgo();
+}
+function prevStep(){
+  const algo = activeAlgo;
+  if(stepIdx[algo] <= 0) return;
+  stepIdx[algo]--; renderAlgo();
+}
+function playSteps(){
+  const algo = activeAlgo, r = run[algo];
+  if(!r) return;
+  clearInterval(playTimer);
+  const btn = document.getElementById('playBtn');
+  btn.textContent = '⏸ Pause';
+  playTimer = setInterval(() => {
+    if(stepIdx[algo] >= r.steps.length){ clearInterval(playTimer); btn.textContent = '▶ Play'; return; }
+    stepIdx[algo]++; renderAlgo();
+  }, 500);
+}
+
+document.getElementById('nextBtn').addEventListener('click', () => { clearInterval(playTimer); document.getElementById('playBtn').textContent = '▶ Play'; nextStep(); });
+document.getElementById('prevBtn').addEventListener('click', () => { clearInterval(playTimer); document.getElementById('playBtn').textContent = '▶ Play'; prevStep(); });
+document.getElementById('resetBtn').addEventListener('click', () => { clearInterval(playTimer); document.getElementById('playBtn').textContent = '▶ Play'; stepIdx[activeAlgo] = 0; renderAlgo(); });
+document.getElementById('playBtn').addEventListener('click', () => {
+  if(playTimer){ clearInterval(playTimer); playTimer = null; document.getElementById('playBtn').textContent = '▶ Play'; }
+  else playSteps();
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    clearInterval(playTimer); playTimer = null;
+    document.getElementById('playBtn').textContent = '▶ Play';
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeAlgo = tab.dataset.algo;
+    const label = document.getElementById('algoLabel');
+    if(activeAlgo === 'kruskal'){
+      label.innerHTML = `<div class="dot k-dot"></div>Kruskal — sorted edges, union-find`;
+    } else {
+      label.innerHTML = `<div class="dot p-dot"></div>Prim — priority queue, grows from node ${document.getElementById('startNode').value}`;
+    }
+    renderLegend();
+    renderAlgo();
+  });
+});
+
+function parseEdges(text){
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length);
+  const edges = [];
+  for(const line of lines){
+    const parts = line.split(',').map(s => s.trim());
+    if(parts.length !== 3) throw new Error(`Bad edge line: "${line}" (expected weight,u,v)`);
+    const [w,u,v] = parts.map(Number);
+    if([w,u,v].some(n => Number.isNaN(n))) throw new Error(`Bad edge line: "${line}" (non-numeric)`);
+    edges.push([w, u, v]);
+  }
+  return edges;
+}
+
+function buildAdj(n, edges){
+  const adj = {};
+  edges.forEach(([w,u,v]) => {
+    adj.setdefault = null; // no-op, JS objects don't have setdefault
+    (adj[u] = adj[u] || []).push([v,w]);
+    (adj[v] = adj[v] || []).push([u,w]);
+  });
+  return adj;
+}
+
+function runBuild(){
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.textContent = '';
+  let edges, n, start;
+  try{
+    edges = parseEdges(document.getElementById('edgesInput').value);
+    n = parseInt(document.getElementById('nodeCount').value);
+    start = parseInt(document.getElementById('startNode').value) || 0;
+    if(!n || n < 2) throw new Error('Node count must be at least 2.');
+    if(edges.some(([w,u,v]) => u >= n || v >= n || u < 0 || v < 0)) throw new Error('An edge references a node outside 0..n-1.');
+    if(start < 0 || start >= n) throw new Error('Prim start node is outside the graph.');
+  } catch(e){
+    errorEl.textContent = '⚠ ' + e.message;
+    return;
+  }
+
+  currentN = n; currentEdges = edges; currentAdj = buildAdj(n, edges);
+  computeLayout(n);
+  buildGraphSkeleton();
+
+  run.kruskal = kruskalSteps(n, edges);
+  run.prim = primSteps(n, currentAdj, start);
+  stepIdx = { kruskal: run.kruskal.steps.length, prim: run.prim.steps.length };
+
+  const costsMatch = run.kruskal.cost === run.prim.cost;
+  const summary = document.getElementById('summaryRow');
+  summary.innerHTML = `
+    <div class="sum-chip">Kruskal cost: <b>${run.kruskal.cost}</b> (${run.kruskal.mst.length} edges)</div>
+    <div class="sum-chip">Prim cost: <b>${run.prim.cost}</b> (${run.prim.mst.length} edges)</div>
+    <div class="sum-chip ${costsMatch ? 'ok-chip' : ''}">${costsMatch ? '✓ costs match' : '⚠ costs differ — check graph connectivity'}</div>
+  `;
+
+  renderLegend();
+  renderAlgo();
+
+  const mstList = document.getElementById('mstList');
+  const fmt = (mst) => mst.map(([u,v,w]) => `(${u}-${v}:${w})`).join('  ');
+  mstList.innerHTML = `Kruskal MST: <b>${fmt(run.kruskal.mst)}</b><br>Prim MST: <b>${fmt(run.prim.mst)}</b>`;
+}
+
+document.getElementById('runBtn').addEventListener('click', runBuild);
+
+// ---------------- Benchmark ----------------
+
+function randomConnectedGraph(n, extraPerNode){
+  // random spanning tree via random permutation
+  const order = Array.from({length:n}, (_,i)=>i);
+  for(let i = n-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  const edges = [];
+  const edgeSet = new Set();
+  for(let i = 1; i < n; i++){
+    const u = order[i], v = order[Math.floor(Math.random()*i)];
+    const w = 1 + Math.floor(Math.random()*100);
+    edges.push([w,u,v]);
+    edgeSet.add(edgeKey(u,v));
+  }
+  const extra = Math.max(0, extraPerNode) * n;
+  let attempts = 0;
+  while(edges.length < (n-1) + extra && attempts < extra * 5 + 100){
+    attempts++;
+    const u = Math.floor(Math.random()*n), v = Math.floor(Math.random()*n);
+    if(u === v) continue;
+    const key = edgeKey(u,v);
+    if(edgeSet.has(key)) continue;
+    edgeSet.add(key);
+    edges.push([1 + Math.floor(Math.random()*100), u, v]);
+  }
+  return edges;
+}
+
+function runBenchmark(){
+  const btn = document.getElementById('benchBtn');
+  const sizesRaw = document.getElementById('nSizesInput').value;
+  const density = Math.max(0, parseInt(document.getElementById('densityInput').value) || 0);
+
+  let sizes;
+  try{
+    sizes = sizesRaw.split(',').map(s => parseInt(s.trim())).filter(x => !Number.isNaN(x) && x > 1);
+    if(!sizes.length) throw new Error();
+  } catch(e){
+    alert('Enter valid comma-separated node counts, e.g. 50,200,500');
+    return;
+  }
+
+  btn.disabled = true; btn.textContent = 'Running…';
+
+  setTimeout(() => {
+    const results = [];
+    sizes.forEach(n => {
+      const edges = randomConnectedGraph(n, density);
+      const adj = buildAdj(n, edges);
+
+      const t0 = performance.now();
+      const kRes = kruskalFast(n, edges);
+      const kTime = performance.now() - t0;
+
+      const t1 = performance.now();
+      const pRes = primFast(n, adj, 0);
+      const pTime = performance.now() - t1;
+
+      results.push({ n, kTime, pTime, kCost: kRes.cost, pCost: pRes.cost });
+    });
+    renderBenchmark(results);
+    btn.disabled = false; btn.textContent = 'Run benchmark';
+  }, 30);
+}
+
+function renderBenchmark(results){
+  const body = document.getElementById('benchBody');
+  body.innerHTML = '';
+  results.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.n.toLocaleString()}</td>
+      <td class="k-col">${r.kTime.toFixed(3)}</td>
+      <td class="p-col">${r.pTime.toFixed(3)}</td>
+      <td class="k-col">${r.kCost}</td>
+      <td class="p-col">${r.pCost}</td>
+    `;
+    body.appendChild(tr);
+  });
+
+  const chartWrap = document.getElementById('chartWrap');
+  const chartBars = document.getElementById('chartBars');
+  chartWrap.style.display = 'block';
+  chartBars.innerHTML = '';
+  const maxT = Math.max(...results.flatMap(r => [r.kTime, r.pTime])) || 1;
+
+  results.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    const kPct = Math.max(1.5, (r.kTime/maxT)*100);
+    const pPct = Math.max(1.5, (r.pTime/maxT)*100);
+    row.innerHTML = `
+      <div class="bar-size">${r.n.toLocaleString()}</div>
+      <div class="bar-track">
+        <div class="bar k-bar" style="width:${kPct}%"></div>
+        <div class="bar p-bar" style="width:${pPct}%"></div>
+      </div>
+    `;
+    chartBars.appendChild(row);
+  });
+}
+
+document.getElementById('benchBtn').addEventListener('click', runBenchmark);
+
+// Run default example on load
+renderLegend();
+runBuild();
+</script>
+</body>
+</html>
