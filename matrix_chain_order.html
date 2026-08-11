@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Matrix Chain Order — DP Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #f8f9fb;
+    --panel: #ffffff;
+    --panel-2: #eef1f6;
+    --grid: #e5e9f0;
+    --line: #d8dfe9;
+    --ink: #1a2440;
+    --muted: #6b7690;
+    --dc: #c65d1e;
+    --formula: #237a63;
+    --heat-lo: #eef1f6;
+    --heat-hi: #c65d1e;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      var(--bg);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:32px 20px 60px;
+  }
+  .panel{box-shadow:0 1px 2px rgba(26,36,64,.05);}
+  .wrap{max-width:920px;margin:0 auto;}
+  header{margin-bottom:28px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.18em;
+    color:var(--formula);text-transform:uppercase;margin:0 0 10px;
+  }
+  h1{
+    font-family:'IBM Plex Mono',monospace;font-weight:700;
+    font-size:clamp(24px,4vw,36px);margin:0 0 8px;letter-spacing:-0.01em;
+  }
+  h1 span{color:var(--dc);}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;max-width:600px;}
+
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:20px 22px;margin-bottom:18px;
+  }
+  .panel-title{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted);margin:0 0 14px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .panel-title::after{content:'';flex:1;height:1px;background:var(--line);}
+
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;}
+  .field.grow{flex:1;min-width:260px;}
+  .field label{
+    display:block;font-size:11px;color:var(--muted);
+    font-family:'IBM Plex Mono',monospace;margin-bottom:6px;letter-spacing:.05em;
+  }
+  .field input{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    font-family:'IBM Plex Mono',monospace;font-size:14px;padding:9px 10px;
+    border-radius:6px;width:100%;
+  }
+  .field input:focus{outline:2px solid var(--dc);outline-offset:1px;}
+  button{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.03em;
+    padding:10px 16px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--ink);cursor:pointer;
+    transition:border-color .15s, transform .1s;
+  }
+  button:hover{border-color:var(--dc);}
+  button:active{transform:translateY(1px);}
+  button.primary{background:var(--dc);border-color:var(--dc);color:#fff;font-weight:600;}
+  button:focus-visible{outline:2px solid var(--formula);outline-offset:2px;}
+  .err{color:var(--formula);font-family:'IBM Plex Mono',monospace;font-size:12.5px;margin-top:10px;display:none;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+  .chip{background:var(--panel-2);border:1px solid var(--line);padding:5px 9px;border-radius:5px;color:var(--muted);}
+  .chip b{color:var(--ink);}
+
+  .result-grid{display:grid;grid-template-columns:auto 1fr;gap:8px 22px;align-items:baseline;}
+  .result-grid .k{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+  .result-grid .v{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;}
+  .result-grid .v.big{font-size:30px;color:var(--dc);}
+  .result-grid .v.paren{font-size:16px;font-weight:500;color:var(--ink);word-break:break-word;}
+
+  table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+  th,td{text-align:center;padding:7px 8px;border:1px solid var(--line);}
+  th{color:var(--muted);font-weight:500;font-size:11px;background:var(--panel-2);}
+  td.diag{color:var(--muted);opacity:.4;}
+  td.cell{color:var(--ink);}
+
+  .tree{display:flex;justify-content:center;padding:14px 6px 4px;overflow-x:auto;}
+  .node{
+    display:flex;flex-direction:column;align-items:center;
+    padding:0 8px;position:relative;
+  }
+  .node .box{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;
+    border:1px solid var(--line);background:var(--panel-2);
+    border-radius:6px;padding:6px 10px;white-space:nowrap;color:var(--ink);
+  }
+  .node.leaf .box{color:var(--formula);border-color:var(--formula);}
+  .node .kids{display:flex;gap:14px;margin-top:10px;position:relative;}
+  .node .kids::before{
+    content:'';position:absolute;top:-10px;left:0;right:0;height:10px;
+    border-top:1px solid var(--line);
+  }
+  .node .step{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dc);
+    margin-top:3px;
+  }
+
+  .empty{color:var(--muted);font-size:13px;font-style:italic;}
+  footer{margin-top:24px;color:var(--muted);font-size:12px;text-align:center;font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Algorithm Instrumentation</p>
+    <h1>MATRIX CHAIN<span> </span>ORDER</h1>
+    <p class="sub">Dynamic programming finds the cheapest way to bracket a chain of matrix multiplications. Set the dimension sequence and watch the cost table fill in, diagonal by diagonal.</p>
+  </header>
+
+  <section class="panel">
+    <p class="panel-title">Dimension sequence</p>
+    <div class="controls">
+      <div class="field grow">
+        <label for="dimsInput">Matrix i has dims[i-1] × dims[i] — comma-separated</label>
+        <input id="dimsInput" type="text" value="10, 30, 5, 60, 10">
+      </div>
+      <button id="computeBtn" class="primary">Compute</button>
+    </div>
+    <p class="err" id="err"></p>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="panel">
+    <p class="panel-title">Result</p>
+    <div class="result-grid">
+      <span class="k">Min. scalar mults</span><span class="v big" id="minCost">—</span>
+      <span class="k">Optimal order</span><span class="v paren" id="paren">—</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <p class="panel-title">Parenthesization tree</p>
+    <div class="tree" id="tree"><span class="empty">Compute a chain to see the split order.</span></div>
+  </section>
+
+  <section class="panel">
+    <p class="panel-title">DP cost table m[i][j]</p>
+    <div style="overflow-x:auto;" id="tableWrap"><span class="empty">No table yet.</span></div>
+  </section>
+
+  <footer>Computed live in-browser · O(n³) time, O(n²) space</footer>
+</div>
+
+<script>
+function matrixChainOrder(dims){
+  const n = dims.length - 1;
+  const m = Array.from({length:n+1}, () => Array(n+1).fill(0));
+  const s = Array.from({length:n+1}, () => Array(n+1).fill(0));
+  for(let l=2; l<=n; l++){
+    for(let i=1; i<=n-l+1; i++){
+      const j = i+l-1;
+      m[i][j] = Infinity;
+      for(let k=i; k<j; k++){
+        const cost = m[i][k] + m[k+1][j] + dims[i-1]*dims[k]*dims[j];
+        if(cost < m[i][j]){ m[i][j] = cost; s[i][j] = k; }
+      }
+    }
+  }
+  return {m, s, n};
+}
+
+function parenString(s, i, j){
+  if(i === j) return 'A' + i;
+  const k = s[i][j];
+  return `(${parenString(s, i, k)} x ${parenString(s, k+1, j)})`;
+}
+
+function buildTree(s, i, j, step){
+  if(i === j){
+    return `<div class="node leaf"><div class="box">A${i}</div></div>`;
+  }
+  const k = s[i][j];
+  step.n++;
+  const myStep = step.n;
+  const left = buildTree(s, i, k, step);
+  const right = buildTree(s, k+1, j, step);
+  return `<div class="node">
+    <div class="box">A${i}..A${j}</div>
+    <div class="step">step ${myStep}</div>
+    <div class="kids">${left}${right}</div>
+  </div>`;
+}
+
+function renderTable(m, n){
+  let html = '<table><tr><th></th>';
+  for(let j=1;j<=n;j++) html += `<th>A${j}</th>`;
+  html += '</tr>';
+  const maxVal = Math.max(...m.flat().filter(v => isFinite(v)), 1);
+  for(let i=1;i<=n;i++){
+    html += `<tr><th>A${i}</th>`;
+    for(let j=1;j<=n;j++){
+      if(j < i){
+        html += `<td class="diag">·</td>`;
+      } else {
+        const v = m[i][j];
+        const t = v / maxVal;
+        const bg = i===j ? 'transparent' : `color-mix(in srgb, var(--heat-lo) ${100-t*70}%, var(--heat-hi) ${t*70}%)`;
+        html += `<td class="cell" style="background:${bg}">${v}</td>`;
+      }
+    }
+    html += '</tr>';
+  }
+  html += '</table>';
+  return html;
+}
+
+function renderChips(dims){
+  const n = dims.length - 1;
+  const el = document.getElementById('chips');
+  el.innerHTML = '';
+  for(let i=0;i<n;i++){
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.innerHTML = `<b>A${i+1}</b> ${dims[i]}×${dims[i+1]}`;
+    el.appendChild(c);
+  }
+}
+
+function compute(){
+  const raw = document.getElementById('dimsInput').value;
+  const errEl = document.getElementById('err');
+  const dims = raw.split(',').map(s => parseInt(s.trim())).filter(v => !isNaN(v) && v > 0);
+
+  if(dims.length < 3){
+    errEl.textContent = 'Enter at least 3 positive numbers (need ≥2 matrices).';
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+
+  renderChips(dims);
+  const {m, s, n} = matrixChainOrder(dims);
+
+  document.getElementById('minCost').textContent = m[1][n].toLocaleString();
+  document.getElementById('paren').textContent = parenString(s, 1, n);
+
+  document.getElementById('tree').innerHTML = n === 1
+    ? `<div class="node leaf"><div class="box">A1</div></div>`
+    : buildTree(s, 1, n, {n:0});
+
+  document.getElementById('tableWrap').innerHTML = renderTable(m, n);
+}
+
+document.getElementById('computeBtn').addEventListener('click', compute);
+compute();
+</script>
+</body>
+</html>
