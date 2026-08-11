@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Min/Max Benchmark — Divide &amp; Conquer vs. Naive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #101c33;
+    --panel: #172a4d;
+    --panel-2: #1c3157;
+    --grid: #223662;
+    --line: #2c4470;
+    --ink: #edf1fb;
+    --muted: #8fa0c4;
+    --dc: #e8934a;
+    --dc-dim: #6b4a2c;
+    --naive: #c75450;
+    --naive-dim: #5c2f2d;
+    --formula: #6fb3a0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      var(--bg);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:32px 20px 60px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+
+  header{margin-bottom:28px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.18em;
+    color:var(--formula);
+    text-transform:uppercase;
+    margin:0 0 10px;
+  }
+  h1{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:700;
+    font-size:clamp(26px,4vw,38px);
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  h1 span{color:var(--dc);}
+  .sub{color:var(--muted);font-size:14.5px;line-height:1.55;max-width:560px;}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px 22px;
+    margin-bottom:18px;
+  }
+  .panel-title{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 14px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .panel-title::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background:var(--line);
+  }
+
+  /* controls */
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;}
+  .field label{
+    display:block;font-size:11px;color:var(--muted);
+    font-family:'IBM Plex Mono',monospace;margin-bottom:6px;letter-spacing:.05em;
+  }
+  .field input{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:14px;
+    padding:9px 10px;
+    border-radius:6px;
+    width:120px;
+  }
+  .field input:focus{outline:2px solid var(--dc);outline-offset:1px;}
+  .field.grow input{width:100%;min-width:220px;}
+  .field.grow{flex:1;min-width:220px;}
+  button{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    letter-spacing:.03em;
+    padding:10px 16px;
+    border-radius:6px;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--ink);
+    cursor:pointer;
+    transition:border-color .15s, transform .1s;
+  }
+  button:hover{border-color:var(--dc);}
+  button:active{transform:translateY(1px);}
+  button.primary{
+    background:var(--dc);
+    border-color:var(--dc);
+    color:#231205;
+    font-weight:600;
+  }
+  button.primary:hover{border-color:var(--dc);filter:brightness(1.08);}
+  button:focus-visible{outline:2px solid var(--formula);outline-offset:2px;}
+
+  /* array chips */
+  .chips{
+    display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+  }
+  .chip{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    padding:5px 9px;
+    border-radius:5px;
+    color:var(--muted);
+  }
+  .chips .more{color:var(--muted);opacity:.6;padding:5px 2px;}
+
+  /* race counters */
+  .race{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:560px){.race{grid-template-columns:1fr;}}
+  .counter-label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    display:flex;justify-content:space-between;margin-bottom:6px;
+  }
+  .counter-label b{font-weight:600;}
+  .counter-num{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:34px;font-weight:700;line-height:1;margin-bottom:10px;
+  }
+  .bar-track{height:10px;background:var(--panel-2);border-radius:6px;overflow:hidden;border:1px solid var(--line);}
+  .bar-fill{height:100%;width:0%;border-radius:6px;transition:width .5s cubic-bezier(.2,.8,.2,1);}
+  .bar-fill.dc{background:var(--dc);}
+  .bar-fill.naive{background:var(--naive);}
+  #dcLabel b{color:var(--dc);}
+  #naiveLabel b{color:var(--naive);}
+  .delta{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;color:var(--muted);margin-top:14px;text-align:center;
+  }
+  .delta b{color:var(--formula);}
+
+  /* sweep table + chart */
+  table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);}
+  th:first-child,td:first-child{text-align:left;}
+  th{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.06em;text-transform:uppercase;}
+  td.dc-col{color:var(--dc);}
+  td.naive-col{color:var(--naive);}
+  td.formula-col{color:var(--formula);}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 6px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:10px;height:10px;border-radius:2px;display:inline-block;}
+
+  .empty{color:var(--muted);font-size:13px;font-style:italic;}
+
+  footer{margin-top:24px;color:var(--muted);font-size:12px;text-align:center;font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Algorithm Instrumentation</p>
+    <h1>MIN<span>/</span>MAX BENCHMARK</h1>
+    <p class="sub">Divide-and-conquer finds both bounds in one recursive pass using pairwise comparisons — the naive scan checks each element twice. Generate an array and watch the comparison count race.</p>
+  </header>
+
+  <section class="panel">
+    <p class="panel-title">Array</p>
+    <div class="controls">
+      <div class="field">
+        <label for="sizeInput">Size</label>
+        <input id="sizeInput" type="number" min="2" max="2000" value="10">
+      </div>
+      <div class="field grow">
+        <label for="customInput">Or paste values (comma-separated)</label>
+        <input id="customInput" type="text" placeholder="3, 1, 7, 4, 9, 2, 8, 5, 6, 0">
+      </div>
+      <button id="randomBtn">Randomize</button>
+      <button id="runBtn" class="primary">Run benchmark</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="panel">
+    <p class="panel-title">Comparison count</p>
+    <div class="race">
+      <div>
+        <div class="counter-label" id="dcLabel"><b>Divide &amp; Conquer</b><span id="dcCount">—</span></div>
+        <div class="counter-num" id="dcNum">0</div>
+        <div class="bar-track"><div class="bar-fill dc" id="dcBar"></div></div>
+      </div>
+      <div>
+        <div class="counter-label" id="naiveLabel"><b>Naive Scan</b><span id="naiveCount">—</span></div>
+        <div class="counter-num" id="naiveNum">0</div>
+        <div class="bar-track"><div class="bar-fill naive" id="naiveBar"></div></div>
+      </div>
+    </div>
+    <p class="delta" id="delta">Run the benchmark to compare comparison counts.</p>
+  </section>
+
+  <section class="panel">
+    <p class="panel-title">Growth sweep</p>
+    <div class="controls" style="margin-bottom:4px;">
+      <button id="sweepBtn">Run sweep — 10 / 100 / 1,000 / 10,000</button>
+    </div>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--dc)"></i>D&amp;C comparisons</span>
+      <span><i class="swatch" style="background:var(--naive)"></i>Naive comparisons</span>
+      <span><i class="swatch" style="background:var(--formula)"></i>3n/2 − 2 (theoretical)</span>
+    </div>
+    <div id="chartWrap"></div>
+    <table id="sweepTable">
+      <thead>
+        <tr><th>Size</th><th>D&amp;C</th><th>Naive</th><th>3n/2 − 2</th></tr>
+      </thead>
+      <tbody id="sweepBody">
+        <tr><td colspan="4" class="empty">No sweep run yet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>Comparisons counted live in-browser · no server round-trip</footer>
+</div>
+
+<script>
+let comparisonCount = 0;
+
+function minMaxDC(arr, low, high){
+  if(low === high) return [arr[low], arr[low]];
+  if(high === low + 1){
+    comparisonCount++;
+    return arr[low] < arr[high] ? [arr[low], arr[high]] : [arr[high], arr[low]];
+  }
+  const mid = Math.floor((low+high)/2);
+  const [lmin, lmax] = minMaxDC(arr, low, mid);
+  const [rmin, rmax] = minMaxDC(arr, mid+1, high);
+  comparisonCount++;
+  const overallMin = lmin < rmin ? lmin : rmin;
+  comparisonCount++;
+  const overallMax = lmax > rmax ? lmax : rmax;
+  return [overallMin, overallMax];
+}
+
+function minMaxNaive(arr){
+  let mn = arr[0], mx = arr[0], comps = 0;
+  for(let i=1;i<arr.length;i++){
+    const x = arr[i];
+    comps++; if(x < mn) mn = x;
+    comps++; if(x > mx) mx = x;
+  }
+  return [mn, mx, comps];
+}
+
+function randomArray(n, lo=0, hi=9999){
+  return Array.from({length:n}, () => Math.floor(Math.random()*(hi-lo+1))+lo);
+}
+
+function renderChips(arr){
+  const el = document.getElementById('chips');
+  el.innerHTML = '';
+  const shown = arr.slice(0, 40);
+  shown.forEach(v => {
+    const c = document.createElement('span');
+    c.className = 'chip';
+    c.textContent = v;
+    el.appendChild(c);
+  });
+  if(arr.length > 40){
+    const more = document.createElement('span');
+    more.className = 'more';
+    more.textContent = `+ ${arr.length-40} more`;
+    el.appendChild(more);
+  }
+}
+
+let currentArray = randomArray(10);
+
+function runBenchmark(){
+  comparisonCount = 0;
+  minMaxDC(currentArray, 0, currentArray.length-1);
+  const dc = comparisonCount;
+  const [,,naive] = minMaxNaive(currentArray);
+  const max = Math.max(dc, naive, 1);
+
+  document.getElementById('dcNum').textContent = dc;
+  document.getElementById('naiveNum').textContent = naive;
+  document.getElementById('dcCount').textContent = 'n = ' + currentArray.length;
+  document.getElementById('naiveCount').textContent = 'n = ' + currentArray.length;
+  document.getElementById('dcBar').style.width = (dc/max*100) + '%';
+  document.getElementById('naiveBar').style.width = (naive/max*100) + '%';
+
+  const saved = naive - dc;
+  const pct = naive > 0 ? Math.round((saved/naive)*100) : 0;
+  document.getElementById('delta').innerHTML =
+    saved > 0
+      ? `Divide &amp; conquer used <b>${saved} fewer</b> comparisons — a <b>${pct}%</b> reduction.`
+      : `Naive used <b>${-saved} fewer</b> comparisons on this input.`;
+}
+
+function renderChart(rows){
+  const w = 860, h = 220, padL = 46, padB = 26, padT = 10;
+  const maxVal = Math.max(...rows.map(r => Math.max(r.dc, r.naive, r.formula)));
+  const groupW = (w - padL - 10) / rows.length;
+  const barW = Math.min(20, groupW/4);
+  let bars = '';
+  let labels = '';
+  rows.forEach((r, i) => {
+    const gx = padL + i*groupW + groupW/2;
+    [['dc','dc'], ['naive','naive'], ['formula','formula']].forEach(([key,cls], j) => {
+      const val = r[key];
+      const barH = (val/maxVal) * (h - padT - padB);
+      const x = gx - barW*1.5 + j*barW;
+      const y = h - padB - barH;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW-3}" height="${barH.toFixed(1)}" rx="2" fill="var(--${cls})"></rect>`;
+    });
+    labels += `<text x="${gx}" y="${h-6}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muted)">${r.size}</text>`;
+  });
+  const svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="overflow:visible">
+    <line x1="${padL}" y1="${h-padB}" x2="${w}" y2="${h-padB}" stroke="var(--line)" stroke-width="1"/>
+    ${bars}
+    ${labels}
+  </svg>`;
+  document.getElementById('chartWrap').innerHTML = svg;
+}
+
+function runSweep(){
+  const sizes = [10, 100, 1000, 10000];
+  const rows = sizes.map(size => {
+    const arr = randomArray(size);
+    comparisonCount = 0;
+    minMaxDC(arr, 0, arr.length-1);
+    const dc = comparisonCount;
+    const [,,naive] = minMaxNaive(arr);
+    const formula = Math.floor(3*size/2) - 2;
+    return {size, dc, naive, formula};
+  });
+
+  const body = document.getElementById('sweepBody');
+  body.innerHTML = rows.map(r =>
+    `<tr><td>${r.size.toLocaleString()}</td><td class="dc-col">${r.dc.toLocaleString()}</td><td class="naive-col">${r.naive.toLocaleString()}</td><td class="formula-col">${r.formula.toLocaleString()}</td></tr>`
+  ).join('');
+
+  renderChart(rows);
+}
+
+document.getElementById('randomBtn').addEventListener('click', () => {
+  const n = Math.max(2, Math.min(2000, parseInt(document.getElementById('sizeInput').value) || 10));
+  currentArray = randomArray(n);
+  document.getElementById('customInput').value = '';
+  renderChips(currentArray);
+});
+
+document.getElementById('runBtn').addEventListener('click', () => {
+  const custom = document.getElementById('customInput').value.trim();
+  if(custom){
+    const parsed = custom.split(',').map(s => parseInt(s.trim())).filter(v => !isNaN(v));
+    if(parsed.length >= 2){
+      currentArray = parsed;
+      document.getElementById('sizeInput').value = parsed.length;
+    }
+  }
+  renderChips(currentArray);
+  runBenchmark();
+});
+
+document.getElementById('sweepBtn').addEventListener('click', runSweep);
+
+renderChips(currentArray);
+</script>
+</body>
+</html>
